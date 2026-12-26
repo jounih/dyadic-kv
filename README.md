@@ -1,3 +1,5 @@
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25670150.svg)](https://doi.org/10.5281/zenodo.25670150)
+
 # `dyadic-kv` — Exact-Partition Dyadic Carry-Tree Pre-RoPE KV Caches
 
 Standalone PyTorch / HuggingFace implementation, verification suite, and **98 zero-Mathlib Lean 4.37.1 machine-checked proofs** accompanying:
