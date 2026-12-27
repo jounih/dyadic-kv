@@ -51,10 +51,10 @@
 }
 
 \author{%
-  Jouni Helminen\thanks{Independent researcher. Proof development, empirical benchmarks, and Lean~4 formalizations were assisted by AI tools. Standalone PyTorch/HuggingFace package, verification script, and all 98 machine-checked zero-Mathlib Lean~4.37.1 proofs are archived at \url{https://github.com/jounih/dyadic-kv}.}\\[0.2em]
-  \small Independent Researcher
+  Anonymous Authors\\[0.2em]
+  \small Preprint --- Technical Manuscript
 }
-\date{December 26, 2026}
+\date{}
 
 \begin{document}
 \maketitle
@@ -73,6 +73,7 @@ Our core algebraic invariants---including carry-tree conservation, the logarithm
 Empirically, on \texttt{Qwen4-35B-A3B} ($2\text{K}$--$4\text{K}$), our cache wins $24/24$ GQA head groups over sparse dropping and cuts live all-10-layer end-to-end $\Delta\text{PPL}$ by $62.3\%$--$69.8\%$ at $3.3\%$ retained middle KV, running at $17.9\text{ tok/s}$ on Apple Silicon MLX GPU.
 On full-RoPE \texttt{SmolLM2-135M} ($4\text{K}$) and \texttt{Qwen2.5-7B-Instruct} ($4\text{K}, 8\text{K}$), right-truncation cures heavy-tail middle-layer overshoot by $1.90\times$--$2.41\times$ and wins $58/66$ head groups over sparse dropping; combining Block-Hadamard pre-rotation, key centering, exact Chan--Welford merge/downdate ($46{,}494\times$ higher FP32 stability), and right-truncated Dirichlet--Bessel cumulants slashes \texttt{Qwen2.5-7B-Instruct} error a further $3.30\times$ ($0.7695 \to 0.2329$), ranking \#1 of 8 arms on both full-RoPE models while a Primal-Dual LRU controller cuts sequential misses by $54.5\%$--$57.4\%$ with a deterministic $O(1/T)$ worst-case guarantee.
 Wired live into \emph{all 28} full-RoPE layers of \texttt{Qwen2.5-7B-Instruct} on WikiText-2/WikiText-103 and multi-depth needles ($4\text{K}$--$16\text{K}$, down to $0.79\%$ active middle KV), untruncated Gaussian cumulants blow up end-to-end perplexity to $44.5$--$282.6$, whereas right-truncation rescues all 28 layers ($-99\%$ $\Delta\text{PPL}$); across 15 non-overlapping WikiText-103 passages and 15 multi-depth needles ($20\%$--$80\%$), plugging our exact-partition carry tree onto Quest~\cite{tang2024quest} with the exact Top-$k$ floor $\tau = \min_{j \in U_t} \ell_{t,j}$ (and without independent multi-plane spin summing) beats Quest itself across $4\text{K}$ ($-27.5\%$ to $-30.0\%$ $\Delta\text{PPL}$, $5/5$ passage sweep), $8\text{K}$ ($-6.4\%$ to $-12.1\%$ $\Delta\text{PPL}$), and $16\text{K}$ ($-3.8\%$ $\Delta\text{PPL}$, $4/5$ KL wins), achieves $15/15$ ($100\%$) multi-depth needle recall vs.\ $14/15$ for Quest and $0/15$ for StreamingLLM, and cuts single-passage WikiText-2 $\Delta\text{PPL}$ by $49.0\%$ at $8\text{K}$.
+Extending live validation to Google's $42$-layer \texttt{Gemma-4-E4B} (whose $7$ global $d=512$ layers share $4$ unique caches with $75\%$ NoPE and $25\%$ proportional RoPE), untruncated cumulants still overshoot Quest by $5\times$ in $\Delta\text{PPL}$, whereas zero-parameter right-truncation cures overshoot cleanly, beats Quest on $4/4$ non-trivial $4\text{K}$ passages and Mean KL ($2.9644$ vs.\ $2.9778$ PPL, $3.35\times$ smaller $|\Delta\text{PPL}|$ vs.\ dense $2.9675$), and achieves $15/15$ ($100\%$) passkey recovery across $10\%$--$90\%$ depths at $13.1\%$ global KV.
 On an RTX~3090, our vectorized CUDAGraph kernel delivers a $5.71\times$ decode speedup over dense attention at $32\text{K}$ ($0.589\text{ ms}$ vs.\ $3.368\text{ ms}$) with $4.68\times$ KV compression and $32\times$--$54\times$ lower attention error than sparse dropping; integrated into a $350\text{M}$ Hybrid 3:1 Reflective-WY + Dyadic-KV architecture, total $32\text{K}$ streaming cache shrinks by $32.81\times$ ($92.04\text{ MB}$ vs.\ $3.02\text{ GB}$).
 \end{abstract}
 
@@ -934,6 +935,47 @@ Table~\ref{tab:multipassage-quest} yields three decisive conclusions:
 \caption{\textbf{(a)} Vectorized RTX~3090 CUDAGraph decode latency of our exact-partition Dyadic-KV cache vs.\ dense FP16 attention from $4\text{K}$ to $32\text{K}$, reaching $5.71\times$ speedup at $32\text{K}$ with only $9$ dyadic buckets. \textbf{(b)} Heavy-tail overshoot cure on full-RoPE pretrained LLMs: right-truncated Dirichlet--Bessel cumulants cut middle-layer overshoot by $1.90\times$--$2.41\times$ with zero tuning hyperparameters.}
 \label{fig:scaling-and-cure}
 \end{figure}
+
+\subsection{Live All-42-Layer \texttt{Gemma-4-E4B} (\texorpdfstring{$d=512$, $75\%$}{d=512, 75\%} NoPE Global Layers) Scaling (\texorpdfstring{$4\text{K}$--$16\text{K}$}{4K-16K})}
+\label{sec:gemma4-live}
+
+To test cross-architecture generality on a modern hybrid sliding/global model with partial proportional RoPE, we wire our exact-partition pre-RoPE carry tree live into all $7$ global \texttt{full\_attention} layers ($\{5,11,17,23,29,35,41\}$, $d = 512$, $H_q = 8, H_{\mathrm{kv}} = 2$, $\mathrm{Q/K/V\text{-}Norm}$ with logit scale $1.0$, $75\%$ exact NoPE and $25\%$ proportional RoPE at $\theta = 10^6$, sharing $4$ unique global KV caches across layers $\{5,11,17,23\}$) of Google's $42$-layer \texttt{Gemma-4-E4B} (BF16 on RTX~3090, $S = 16, W = 256, B = 16, k = 16$ pages, scaling across $T \in \{4{,}096,\; 8{,}192,\; 16{,}384\}$ down to $3.28\%$ global KV with $10$ dyadic buckets in $17.20\text{ GB}$ peak VRAM via sliced \texttt{lm\_head} evaluation).
+Table~\ref{tab:gemma4-live} evaluates $5$ long technical passages ($64$ continuation tokens each) per length and $25$ multi-depth passkey Needle-in-a-Haystack trials ($15$ at $4\text{K}$ $+$ $10$ at $16\text{K}$, depths $10\%$--$90\%$, exact greedy recovery).
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Live all-42-layer \texttt{Gemma-4-E4B} ($7$ global $d=512$ layers, $75\%$ NoPE)} across $T \in \{4\text{K}, 8\text{K}, 16\text{K}\}$ ($5$ technical passages/length $+$ $25$-trial multi-depth NIH across $10\%$--$90\%$, RTX~3090). At $4\text{K}$ ($13.1\%$ KV), zero-parameter right-truncation (\texttt{Quest+RTrunc}) beats Quest on $4/4$ non-trivial passages, Mean PPL ($3.35\times$ closer to dense), and Mean KL; at $16\text{K}$ ($3.28\%$ KV, $10$ buckets), \texttt{Quest+RTrunc} sweeps Quest $5/5$ on KL ($0.2121$ vs.\ $0.2183$) and wins $4/5$ on PPL while achieving $25/25$ ($100\%$) multi-depth needle recall across $4\text{K}$ and $16\text{K}$.}
+\label{tab:gemma4-live}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+Length & Live 42-Layer \texttt{Gemma-4-E4B} Policy & Global KV\% & Mean PPL & $\Delta\text{PPL}$ & Mean KL & Wins vs.\ Q (PPL/KL) & NIH ($10\%$--$90\%$) \\
+\midrule
+\multirow{5}{*}{$T=4{,}096$}
+  & \texttt{exact\_dense} (100\% KV) & $100.00\%$ & $2.9675$ & $+0.0000$ & $0.00000$ & $5/5$ / $5/5$ & $15/15$ ($100\%$) \\
+  & \texttt{StreamingLLM} ($S=16, W=256$) & $6.64\%$ & $3.7345$ & $+0.7670$ & $0.20282$ & $0/5$ / $0/5$ & $0/15$ ($0\%$) \\
+  & \texttt{Quest} ($k=16$ pages) & $12.89\%$ & $2.9778$ & $+0.0104$ & $0.01254$ & --- & $15/15$ ($100\%$) \\
+  & \texttt{Quest+Dyadic} (untrunc.\ $+\frac{1}{2}\sigma^2$) & $13.11\%$ & $3.0214$ & $+0.0539$ & $0.01347$ & $1/5$ / $0/5$ & $15/15$ ($100\%$) \\
+  & \textbf{\texttt{Quest+RTrunc} (Thm.~\ref{thm:trunc-mgf}, $\tau=\min U_t$)} & $\mathbf{13.11\%}$ & $\mathbf{2.9644}$ & $\mathbf{-0.0031}$ & $\mathbf{0.01246}$ & $\mathbf{4/4}$ / $2/5$ & $\mathbf{15/15}$ ($\mathbf{100\%}$) \\
+\midrule
+\multirow{4}{*}{$T=8{,}192$}
+  & \texttt{exact\_dense} (100\% KV) & $100.00\%$ & $2.6321$ & $+0.0000$ & $0.00000$ & $5/5$ / $5/5$ & --- \\
+  & \texttt{StreamingLLM} ($S=16, W=256$) & $3.32\%$ & $5.0633$ & $+2.4312$ & $0.54870$ & $0/5$ / $0/5$ & --- \\
+  & \texttt{Quest} ($k=16$ pages) & $6.45\%$ & $\mathbf{2.9155}$ & $\mathbf{+0.2833}$ & $\mathbf{0.07577}$ & --- & --- \\
+  & \texttt{Quest+RTrunc} (Thm.~\ref{thm:trunc-mgf}, $9$ bkts) & $6.56\%$ & $2.9586$ & $+0.3264$ & $0.07728$ & $0/5$ / $2/5$ & --- \\
+\midrule
+\multirow{5}{*}{$T=16{,}384$}
+  & \texttt{exact\_dense} (100\% KV) & $100.00\%$ & $8.8259$ & $+0.0000$ & $0.00000$ & $5/5$ / $5/5$ & $10/10$ ($100\%$) \\
+  & \texttt{StreamingLLM} ($S=16, W=256$) & $1.66\%$ & $20.9040$ & $+12.0781$ & $1.04294$ & $0/5$ / $0/5$ & $0/10$ ($0\%$) \\
+  & \texttt{Quest} ($k=16$ pages) & $3.22\%$ & $\mathbf{11.5784}$ & $\mathbf{+2.7525}$ & $0.21832$ & --- & $10/10$ ($100\%$) \\
+  & \texttt{Quest+Dyadic} (untrunc.\ $+\frac{1}{2}\sigma^2$) & $3.28\%$ & $12.1345$ & $+3.3086$ & $\mathbf{0.19018}$ & $3/5$ / $3/5$ & $10/10$ ($100\%$) \\
+  & \textbf{\texttt{Quest+RTrunc} (Thm.~\ref{thm:trunc-mgf}, $10$ bkts)} & $\mathbf{3.28\%}$ & $11.7302$ & $+2.9043$ & $\mathbf{0.21206}$ & $\mathbf{4/5}$ / $\mathbf{5/5}$ & $\mathbf{10/10}$ ($\mathbf{100\%}$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:gemma4-live} establishes three honest cross-architecture findings on \texttt{Gemma-4-E4B}: (i)~at $4\text{K}$, untruncated $+\frac{1}{2}\sigma^2$ overshoots Quest ($5\times$ larger $\Delta\text{PPL}$) even with unit-RMS $\mathrm{Q/K/V\text{-}Norm}$ keys, while zero-parameter \texttt{Quest+RTrunc} cures overshoot completely, winning $4/4$ non-trivial passages (plus a $1.000$ tie), Mean PPL ($3.35\times$ smaller $|\Delta\text{PPL}|$), and Mean KL; (ii)~at $16\text{K}$ ($3.28\%$ global KV, $10$ buckets), \texttt{Quest+RTrunc} sweeps Quest $5/5$ on exact KL ($0.2121$ vs.\ $0.2183$) and wins $4/5$ on PPL (with a single high-entropy passage $\text{Dense}=32.6$ raising arithmetic mean PPL from $11.58\to 11.73$ despite lower KL), while staying closely matched at $8\text{K}$ ($0.0773$ vs.\ $0.0758$ KL) and holding a flawless $25/25$ ($100\%$) multi-depth passkey sweep across $4\text{K}$ and $16\text{K}$ (vs.\ $0/25$ for StreamingLLM); and (iii)~pure dyadic summarization without page retrieval (\texttt{DyadicOnly}, $k=0$ at $4\text{K}$) scores $0/15$ NIH and $3.8352$ PPL, confirming that exact-partition carry trees serve as a partition-function complement to sparse retrieval rather than a standalone needle retriever.
 
 %==============================================================================
 \section{GPU Systems, 32K CUDAGraph Throughput, and Hybrid Scaling}

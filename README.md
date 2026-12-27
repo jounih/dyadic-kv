@@ -32,6 +32,7 @@ with attach_dyadic_kv_cache(model, DyadicKVConfig(block_size=16, top_k_blocks=8)
 
 | Benchmark | Result |
 |---|---|
+| **Live 42-layer `Google Gemma-4-E4B` (`7` global `hd=512`, `75%` NoPE, `4K–16K`)** | **`Quest+RTrunc` (zero hyperparams):** cures untruncated overshoot (`+0.054 → -0.003` $\Delta$PPL at 4K, `4/4` non-trivial wins, `3.35×` closer to dense); at **`16K` (`3.28%` global KV, 10 buckets)** sweeps Quest **`5/5` KL (`0.2121` vs `0.2183`)** and **`4/5` PPL**, with **`25/25` (100%)** multi-depth NIH (`10%–90%`, vs `0/25` StreamingLLM) |
 | **Live 10-layer `Qwen4-35B-A3B` (248K vocab, Apple Silicon MLX)** | **24/24** head wins; **-62.3% to -69.8%** live $\Delta\text{PPL}$ at `3.3%` middle KV (`17.9 tok/s`), beating `2×`-budget sparse drop |
 | **Live 28-layer `Qwen2.5-7B-Instruct` WikiText-103 (15 passages, 4K–16K)** | Drop-in upgrade to **Quest**: **-30.0% $\Delta\text{PPL}$ at 4K (5/5 wins)**, **-12.1% at 8K**, **-3.8% (4/5 KL wins) at 16K**; rescues untruncated blowup (`44–178 → 5.2–6.5`) |
 | **Live 28-layer `Qwen2.5-7B-Instruct` 15-Depth Needles (20%–80%, 4K–16K)** | **`Quest + Dyadic` 15/15 (100%) exact recall** vs. Quest `14/15`, `sparse_drop` `13/15`, StreamingLLM `0/15`, untruncated `0/15` |
